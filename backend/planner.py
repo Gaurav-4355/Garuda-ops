@@ -4,7 +4,10 @@ Stage 2: Boustrophedon Coverage Path + A* with energy cost function
 """
 
 import heapq
-from grid import Grid, FREE, OBSTACLE, NO_FLY, START, VISITED
+try:
+    from .grid import Grid, FREE, OBSTACLE, NO_FLY, START, VISITED
+except ImportError:
+    from grid import Grid, FREE, OBSTACLE, NO_FLY, START, VISITED
 
 # Movement directions: Up, Down, Left, Right, and Diagonals
 STRAIGHT_MOVES = [(-1,0),(1,0),(0,-1),(0,1)]

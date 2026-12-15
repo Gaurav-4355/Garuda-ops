@@ -6,7 +6,10 @@ without recomputing the entire path from scratch.
 
 import heapq
 import math
-from grid import Grid, FREE, OBSTACLE, NO_FLY, VISITED
+try:
+    from .grid import Grid, FREE, OBSTACLE, NO_FLY, VISITED
+except ImportError:
+    from grid import Grid, FREE, OBSTACLE, NO_FLY, VISITED
 
 INF = float('inf')
 
