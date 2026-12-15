@@ -82,8 +82,12 @@ def astar(grid: Grid, start, goal, prev_direction=None):
     g_score = {start: 0}
     direction_map = {start: prev_direction}
 
+    closed = set()
     while open_set:
         current_f, current, cur_dir = heapq.heappop(open_set)
+        if current in closed:
+            continue
+        closed.add(current)
 
         if current == goal:
             # Reconstruct path

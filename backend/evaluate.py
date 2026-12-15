@@ -91,17 +91,27 @@ def evaluate_policy(
     }
 
 
+def _load_plot_font(size: int = 13):
+    from PIL import ImageFont
+
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
 def _draw_learning_curve_png(curves: dict[str, list[dict[str, Any]]], out_path: Path) -> None:
     """Render training reward and coverage learning curves to PNG using Pillow."""
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
 
-    width, height = 1100, 520
+    width, height = 1160, 560
     img = Image.new("RGB", (width, height), (10, 14, 24))
     draw = ImageDraw.Draw(img)
-    font = ImageFont.load_default()
+    title_font = _load_plot_font(17)
+    label_font = _load_plot_font(13)
+    tick_font = _load_plot_font(11)
 
-    # Title
-    draw.text((28, 16), "GARUDA-OPS Q-Learning Training Curves (20-Episode Moving Average)", fill=(0, 245, 160), font=font)
+    draw.text((28, 16), "GARUDA-OPS Q-Learning Training Curves (20-Episode Moving Average)", fill=(0, 245, 160), font=title_font)
 
     colors = {
         "static": (0, 212, 255),
@@ -122,14 +132,14 @@ def _draw_learning_curve_png(curves: dict[str, list[dict[str, Any]]], out_path: 
         return out
 
     panels = [
-        ("Episode Coverage (%)", "coverage_pct", (55, 65, 515, 445), (0.0, 100.0)),
-        ("Episode Total Reward", "reward", (585, 65, 1065, 445), None),
+        ("Episode Coverage (%)", "coverage_pct", (72, 74, 540, 465), (0.0, 100.0)),
+        ("Episode Total Reward", "reward", (645, 74, 1125, 465), None),
     ]
 
     for title, metric_key, box, fixed_ylim in panels:
         x0, y0, x1, y1 = box
         draw.rectangle(box, fill=(14, 20, 36), outline=(42, 60, 96), width=1)
-        draw.text((x0 + 8, y0 - 18), title, fill=(185, 215, 245), font=font)
+        draw.text((x0 + 8, y0 - 22), title, fill=(185, 215, 245), font=label_font)
 
         all_series: dict[str, list[float]] = {}
         y_vals_all: list[float] = []
@@ -155,7 +165,7 @@ def _draw_learning_curve_png(curves: dict[str, list[dict[str, Any]]], out_path: 
             yy = y1 - frac * (y1 - y0)
             val = y_min + frac * (y_max - y_min)
             draw.line([(x0, yy), (x1, yy)], fill=(26, 38, 62), width=1)
-            draw.text((x0 - 46, yy - 6), f"{val:5.0f}", fill=(140, 170, 205), font=font)
+            draw.text((x0 - 54, yy - 7), f"{val:5.0f}", fill=(140, 170, 205), font=tick_font)
 
         # Vertical grid lines & X ticks
         max_len = max((len(s) for s in all_series.values()), default=1)
@@ -164,8 +174,8 @@ def _draw_learning_curve_png(curves: dict[str, list[dict[str, Any]]], out_path: 
             xx = x0 + frac * (x1 - x0)
             ep_label = int(round(1 + frac * max(0, max_len - 1)))
             draw.line([(xx, y0), (xx, y1)], fill=(26, 38, 62), width=1)
-            draw.text((xx - 10, y1 + 6), f"{ep_label}", fill=(140, 170, 205), font=font)
-        draw.text(((x0 + x1) // 2 - 42, y1 + 22), "Training Episode", fill=(160, 190, 220), font=font)
+            draw.text((xx - 10, y1 + 6), f"{ep_label}", fill=(140, 170, 205), font=tick_font)
+        draw.text(((x0 + x1) // 2 - 52, y1 + 24), "Training Episode", fill=(160, 190, 220), font=label_font)
 
         # Plot lines
         for sc_key, series in all_series.items():
@@ -180,12 +190,12 @@ def _draw_learning_curve_png(curves: dict[str, list[dict[str, Any]]], out_path: 
                 draw.line(pts, fill=colors.get(sc_key, (255, 255, 255)), width=2)
 
     # Legend at bottom
-    lx = 60
+    lx = 72
     for sc_key in ("static", "dynamic", "held_out"):
         col = colors[sc_key]
-        draw.rectangle([lx, 488, lx + 14, 498], fill=col)
-        draw.text((lx + 20, 487), labels[sc_key], fill=(210, 230, 250), font=font)
-        lx += 240
+        draw.rectangle([lx, 518, lx + 16, 530], fill=col)
+        draw.text((lx + 24, 516), labels[sc_key], fill=(210, 230, 250), font=label_font)
+        lx += 270
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(out_path)
@@ -193,14 +203,16 @@ def _draw_learning_curve_png(curves: dict[str, list[dict[str, Any]]], out_path: 
 
 def _draw_method_comparison_png(results_by_scenario: dict[str, Any], out_path: Path) -> None:
     """Render grouped bar chart with +/- 1 std error bars for Coverage & Collisions."""
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
 
-    width, height = 1140, 560
+    width, height = 1180, 580
     img = Image.new("RGB", (width, height), (10, 14, 24))
     draw = ImageDraw.Draw(img)
-    font = ImageFont.load_default()
+    title_font = _load_plot_font(17)
+    label_font = _load_plot_font(13)
+    tick_font = _load_plot_font(11)
 
-    draw.text((28, 16), "GARUDA-OPS Method Comparison (Mean +/- 1 SD across 50 Seeded Episodes)", fill=(0, 245, 160), font=font)
+    draw.text((28, 16), "GARUDA-OPS Method Comparison (Mean +/- 1 SD across 50 Seeded Episodes)", fill=(0, 245, 160), font=title_font)
 
     scenarios = ["static", "dynamic", "held_out"]
     scenario_titles = {
@@ -217,14 +229,14 @@ def _draw_method_comparison_png(results_by_scenario: dict[str, Any], out_path: P
     }
 
     panels = [
-        ("Mean Coverage (%)", "coverage_pct", (60, 62, 540, 465), 105.0),
-        ("Mean Collisions per Episode", "collisions", (610, 62, 1100, 465), None),
+        ("Mean Coverage (%)", "coverage_pct", (72, 74, 560, 480), 108.0),
+        ("Mean Collisions per Episode", "collisions", (650, 74, 1140, 480), None),
     ]
 
     for panel_title, metric_key, box, fixed_ymax in panels:
         x0, y0, x1, y1 = box
         draw.rectangle(box, fill=(14, 20, 36), outline=(42, 60, 96), width=1)
-        draw.text((x0 + 8, y0 - 18), panel_title, fill=(185, 215, 245), font=font)
+        draw.text((x0 + 8, y0 - 22), panel_title, fill=(185, 215, 245), font=label_font)
 
         if fixed_ymax is not None:
             y_max = fixed_ymax
@@ -241,14 +253,14 @@ def _draw_method_comparison_png(results_by_scenario: dict[str, Any], out_path: P
             yy = y1 - frac * (y1 - y0)
             val = frac * y_max
             draw.line([(x0, yy), (x1, yy)], fill=(26, 38, 62), width=1)
-            draw.text((x0 - 44, yy - 6), f"{val:5.0f}", fill=(140, 170, 205), font=font)
+            draw.text((x0 - 50, yy - 7), f"{val:5.0f}", fill=(140, 170, 205), font=tick_font)
 
         group_w = (x1 - x0) / len(scenarios)
         bar_w = group_w / (len(methods) + 1.4)
 
         for s_idx, sc in enumerate(scenarios):
             gx = x0 + s_idx * group_w + bar_w * 0.7
-            draw.text((gx + bar_w * 0.4, y1 + 8), scenario_titles[sc], fill=(180, 210, 240), font=font)
+            draw.text((gx + 6, y1 + 8), scenario_titles[sc], fill=(180, 210, 240), font=label_font)
 
             for m_idx, m in enumerate(methods):
                 st = results_by_scenario[sc]["methods"][m][metric_key]
@@ -270,15 +282,15 @@ def _draw_method_comparison_png(results_by_scenario: dict[str, Any], out_path: P
                 draw.line([(cx - 4, lo_y), (cx + 4, lo_y)], fill=(240, 248, 255), width=1)
 
                 # Value label above bar
-                label_y = max(float(y0 + 2), hi_y - 12)
-                draw.text((bx0, label_y), f"{mean_v:.0f}", fill=(230, 240, 255), font=font)
+                label_y = max(float(y0 + 2), hi_y - 14)
+                draw.text((bx0, label_y), f"{mean_v:.0f}", fill=(230, 240, 255), font=tick_font)
 
     # Legend
-    lx = 60
+    lx = 72
     for m in methods:
-        draw.rectangle([lx, 514, lx + 14, 524], fill=method_colors[m])
-        draw.text((lx + 20, 513), m, fill=(210, 230, 250), font=font)
-        lx += 240
+        draw.rectangle([lx, 532, lx + 16, 544], fill=method_colors[m])
+        draw.text((lx + 24, 530), m, fill=(210, 230, 250), font=label_font)
+        lx += 265
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(out_path)

@@ -149,6 +149,8 @@ class DroneCoverageEnv:
         self.dynamic_obstacles_spawned: list[tuple[int, int]] = []
         self._goal_reached: bool = False
         self._done: bool = False
+        self._total_free: int = 0
+        self._grid_list: list[list[int]] = []
 
     def _count_reachable_free(self, arr: np.ndarray) -> tuple[int, int]:
         """Return (reachable_count, total_free_count) from start_pos using BFS."""
@@ -280,7 +282,7 @@ class DroneCoverageEnv:
     def _neighbor_status(self, r: int, c: int) -> int:
         if r < 0 or r >= self.rows or c < 0 or c >= self.cols:
             return NEIGHBOR_BLOCKED
-        cell = self.grid.grid[r, c]
+        cell = self._grid_list[r][c]
         if cell in (OBSTACLE, NO_FLY):
             return NEIGHBOR_BLOCKED
         if (r, c) in self.visited or cell in (VISITED, START):
@@ -297,33 +299,32 @@ class DroneCoverageEnv:
 
     def _reveal_neighbors(self, pos: tuple[int, int]) -> None:
         r, c = pos
+        g_list = self._grid_list
+        obs_arr = self.observed_grid
+        rows, cols = self.rows, self.cols
         for dr, dc in ACTIONS:
             nr, nc = r + dr, c + dc
-            if 0 <= nr < self.rows and 0 <= nc < self.cols:
-                if self.grid.grid[nr, nc] == OBSTACLE:
-                    self.observed_grid[nr, nc] = OBSTACLE
+            if 0 <= nr < rows and 0 <= nc < cols and g_list[nr][nc] == OBSTACLE:
+                obs_arr[nr, nc] = OBSTACLE
 
     def _total_free_count(self) -> int:
-        return int(
-            np.sum((self.grid.grid == FREE) | (self.grid.grid == VISITED) | (self.grid.grid == START))
-        )
+        return self._total_free
 
     def coverage_percentage(self) -> float:
-        total_free = self._total_free_count()
-        if total_free == 0:
+        if self._total_free == 0:
             return 0.0
-        visited = int(np.sum((self.grid.grid == VISITED) | (self.grid.grid == START)))
-        return round((visited / total_free) * 100.0, 2)
+        return round((len(self.visited) / self._total_free) * 100.0, 2)
 
-    def _build_info(self, termination_reason: str | None = None) -> dict[str, Any]:
+    def _build_info(self, termination_reason: str | None = None, coverage_pct: float | None = None) -> dict[str, Any]:
+        cov = self.coverage_percentage() if coverage_pct is None else coverage_pct
         return {
-            "coverage_pct": self.coverage_percentage(),
+            "coverage_pct": cov,
             "collisions": self.collisions,
             "steps": self.steps,
             "battery_left": round(self.battery, 4),
             "battery_used": round(self.max_battery - self.battery, 4),
             "visited_count": len(self.visited),
-            "total_free": self._total_free_count(),
+            "total_free": self._total_free,
             "pos": self.pos,
             "goal_reached": self._goal_reached,
             "dynamic_obstacles_spawned": len(self.dynamic_obstacles_spawned),
@@ -343,6 +344,10 @@ class DroneCoverageEnv:
         self.grid = self._build_layout()
         self.static_grid = self.grid.grid.copy()
         self.observed_grid = self.grid.grid.copy()
+        self._grid_list = self.grid.grid.tolist()
+        self._total_free = int(
+            np.sum((self.grid.grid == FREE) | (self.grid.grid == VISITED) | (self.grid.grid == START))
+        )
 
         self.pos = self.start_pos
         self.visited = {self.start_pos}
@@ -361,18 +366,20 @@ class DroneCoverageEnv:
         if self.steps not in self.dynamic_schedule:
             return
         obs_r, obs_c = self.dynamic_schedule[self.steps]
-        if (obs_r, obs_c) == self.pos or self.grid.grid[obs_r, obs_c] != FREE:
+        if (obs_r, obs_c) == self.pos or self._grid_list[obs_r][obs_c] != FREE:
             # Deterministically choose an unvisited free cell if original is occupied
             fallback = [
                 (r, c)
                 for r in range(self.rows)
                 for c in range(self.cols)
-                if self.grid.grid[r, c] == FREE and (r, c) != self.pos
+                if self._grid_list[r][c] == FREE and (r, c) != self.pos
             ]
             if not fallback:
                 return
             obs_r, obs_c = self._rng.choice(fallback)
         if self.grid.add_dynamic_obstacle(obs_r, obs_c):
+            self._grid_list[obs_r][obs_c] = OBSTACLE
+            self._total_free = max(0, self._total_free - 1)
             self.dynamic_obstacles_spawned.append((obs_r, obs_c))
 
     def step(
@@ -394,22 +401,25 @@ class DroneCoverageEnv:
         if nr < 0 or nr >= self.rows or nc < 0 or nc >= self.cols:
             self.collisions += 1
             reward = self.rewards["obstacle"]
-        elif self.grid.grid[nr, nc] == OBSTACLE:
-            self.collisions += 1
-            self.observed_grid[nr, nc] = OBSTACLE
-            reward = self.rewards["obstacle"]
-        elif self.grid.grid[nr, nc] == NO_FLY:
-            self.collisions += 1
-            self.observed_grid[nr, nc] = NO_FLY
-            reward = self.rewards["no_fly"]
         else:
-            self.pos = (nr, nc)
-            if self.pos not in self.visited:
-                self.visited.add(self.pos)
-                self.grid.mark_visited(nr, nc)
-                reward = self.rewards["step"] + self.rewards["visit_new"]
+            cell = self._grid_list[nr][nc]
+            if cell == OBSTACLE:
+                self.collisions += 1
+                self.observed_grid[nr, nc] = OBSTACLE
+                reward = self.rewards["obstacle"]
+            elif cell == NO_FLY:
+                self.collisions += 1
+                self.observed_grid[nr, nc] = NO_FLY
+                reward = self.rewards["no_fly"]
             else:
-                reward = self.rewards["step"] + self.rewards["revisit"]
+                self.pos = (nr, nc)
+                if self.pos not in self.visited:
+                    self.visited.add(self.pos)
+                    self.grid.grid[nr, nc] = VISITED
+                    self._grid_list[nr][nc] = VISITED
+                    reward = self.rewards["step"] + self.rewards["visit_new"]
+                else:
+                    reward = self.rewards["step"] + self.rewards["revisit"]
 
         self._reveal_neighbors(self.pos)
         self.battery = max(0.0, self.battery - self.step_battery_cost)
@@ -433,4 +443,4 @@ class DroneCoverageEnv:
             reason = "max_steps_reached"
 
         self._done = terminated or truncated
-        return self._get_obs(), float(reward), terminated, truncated, self._build_info(reason)
+        return self._get_obs(), float(reward), terminated, truncated, self._build_info(reason, cov)
