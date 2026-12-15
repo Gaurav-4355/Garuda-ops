@@ -6,6 +6,12 @@ venv/
 .venv/
 env/
 .env/
+.pytest_cache/
+.ruff_cache/
+
+# Runtime artifacts
+drone_memory.json
+*.log
 
 # IDEs
 .vscode/
