@@ -1,3 +1,6 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "https://garuda-ops.onrender.com/api/$1" },
+    { "source": "/garuda_ops", "destination": "/garuda_ops.html" }
+  ]
 }

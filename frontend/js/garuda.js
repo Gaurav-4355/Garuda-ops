@@ -1943,6 +1943,26 @@ function renderHowItLearns(){
   `;
 }
 
+async function fetchEvalJson(url){
+  const controller = new AbortController();
+  const abortTimer = setTimeout(()=>controller.abort(), 12000);
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal
+    });
+    clearTimeout(abortTimer);
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if(!res.ok || !ct.includes('application/json')){
+      return { ok: false, status: res.status, isHtmlFallback: !ct.includes('application/json') };
+    }
+    return { ok: true, payload: await res.json() };
+  } catch (err) {
+    clearTimeout(abortTimer);
+    throw err;
+  }
+}
+
 async function loadEvalResults(attempt){
   const statusEl = document.getElementById('evalStatus');
   const tableWrap = document.getElementById('evalTableWrap');
@@ -1961,18 +1981,16 @@ async function loadEvalResults(attempt){
     }
   }, 1500);
 
+  const fallbackUrl = 'https://garuda-ops.onrender.com/api/eval-summary';
   try {
-    const controller = new AbortController();
-    const abortTimer = setTimeout(()=>controller.abort(), 12000);
-    const res = await fetch('/api/eval-summary', {
-      headers: { Accept: 'application/json' },
-      signal: controller.signal
-    });
-    clearTimeout(abortTimer);
+    let result = await fetchEvalJson('/api/eval-summary');
+    if(!result.ok && (result.isHtmlFallback || result.status === 404) && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'){
+      result = await fetchEvalJson(fallbackUrl);
+    }
     clearTimeout(slowTimer);
 
-    if(!res.ok){
-      if((res.status === 502 || res.status === 503 || res.status === 504) && attempt < 3){
+    if(!result.ok){
+      if((result.status === 502 || result.status === 503 || result.status === 504) && attempt < 3){
         statusEl.textContent = 'Waking the server, about 30 seconds...';
         evalRetryTimer = setTimeout(()=>loadEvalResults(attempt + 1), 8000);
         return;
@@ -1982,11 +2000,10 @@ async function loadEvalResults(attempt){
       return;
     }
 
-    const payload = await res.json();
     evalLoading = false;
     evalLoaded = true;
     statusEl.textContent = '';
-    renderEvalSummary(payload);
+    renderEvalSummary(result.payload);
     if(tableWrap) tableWrap.hidden = false;
     if(chartWrap) chartWrap.hidden = false;
   } catch (err) {

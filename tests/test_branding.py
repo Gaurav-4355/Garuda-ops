@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,3 +50,12 @@ def test_demo_login_copy_and_elements():
     assert "/api/eval-summary" in garuda_js
     assert "Waking the server, about 30 seconds" in garuda_js
     assert "renderHowItLearns" in garuda_js
+
+
+def test_vercel_rewrites_proxy_api_to_render():
+    for vpath in (ROOT / "vercel.json", ROOT / "frontend" / "vercel.json"):
+        cfg = json.loads(vpath.read_text(encoding="utf-8"))
+        rewrites = cfg.get("rewrites", [])
+        assert rewrites, f"Missing rewrites in {vpath}"
+        assert rewrites[0]["source"] == "/api/(.*)"
+        assert rewrites[0]["destination"] == "https://garuda-ops.onrender.com/api/$1"
