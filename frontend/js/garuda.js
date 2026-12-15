@@ -1183,7 +1183,7 @@ function drawHeatmap(){
   const sub=document.getElementById('heatSub');
   if(sub){
     const o=MEM.knownObs.length, d2=MEM.dangerCells();
-    sub.textContent=o>0||d2>0?`${o} OBS · ${d2} DANGER ZONES IN MEMORY`:'NO THREAT DATA YET';
+    sub.textContent=o>0||d2>0?`${o} OBS · ${d2} DANGER ZONES IN MEMORY`:'NO OBSTACLE DATA YET';
   }
 }
 

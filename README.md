@@ -1,6 +1,6 @@
-# 🦅 GARUDA-OPS v10
+# 🦅 GARUDA-OPS Mission Control (Simulation)
 
-Autonomous Drone Swarm Control & Surveillance System with Reinforcement Learning.
+Autonomous drone swarm simulation for area coverage and monitoring (for example crop fields) using Q-Learning, Boustrophedon coverage, and A* routing. This is a simulation only, not a real defence or security system.
 
 ## 📁 Project Structure
 
@@ -48,10 +48,10 @@ Garuda-OPS/
 
 ## 🌐 How to Run Locally
 
-1. Open `frontend/index.html` in your browser
-2. Login with Operator ID: `Gaurav`, Access Code: `Gaurav@4355`, Clearance: `DELTA`
-3. Set surveillance zone coordinates and click **ESTABLISH LINK**
-4. Click **🚀 LAUNCH SWARM** — watch drones learn!
+1. Open `frontend/index.html` in your browser (or serve via FastAPI/static server)
+2. Click **Enter demo as Operator** on the Demo login screen (no password required; demo only)
+3. Choose **New Mission** or **Continue Active Session**
+4. Click **🚀 LAUNCH SWARM** to run the coverage simulation
 
 ## ☁️ Deployment
 
