@@ -1,5 +1,5 @@
 // ─── SINGLE USER ───────────────────────────────
-const CREDS = { id: "Gaurav", pwd: "Gaurav@4355", clr: "delta" };
+const CREDS = { id: "Gaurav", pwd: "Gaurav", clr: "delta" };
 let failCount = 0;
 
 // ─── LOGIN ──────────────────────────────────────
