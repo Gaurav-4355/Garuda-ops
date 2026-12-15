@@ -15,6 +15,8 @@ FORBIDDEN_TERMS = [
     "security clearance level delta",
     "defence net",
     "biometric scan",
+    "near-perfect efficiency",
+    "epsilon decays to 0.50",
 ]
 
 
