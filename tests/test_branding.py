@@ -37,3 +37,13 @@ def test_demo_login_copy_and_elements():
 
     ops_html = (ROOT / "frontend" / "garuda_ops.html").read_text(encoding="utf-8")
     assert "GARUDA-OPS Mission Control (Simulation)" in ops_html
+    assert "Simulation only." in ops_html
+    assert "How it learns" in ops_html
+    assert "Results" in ops_html
+    assert 'role="tablist"' in ops_html
+    assert 'src="js/rl_config.js"' in ops_html
+
+    garuda_js = (ROOT / "frontend" / "js" / "garuda.js").read_text(encoding="utf-8")
+    assert "/api/eval-summary" in garuda_js
+    assert "Waking the server, about 30 seconds" in garuda_js
+    assert "renderHowItLearns" in garuda_js

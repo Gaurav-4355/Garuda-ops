@@ -31,6 +31,22 @@ html, body {
   user-select: none;
 }
 
+/* ── SIMULATION BANNER ── */
+.sim-banner {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  background: rgba(255, 215, 0, 0.08);
+  border-bottom: 1px solid rgba(255, 215, 0, 0.35);
+  color: var(--gd);
+  font-size: 10px;
+  letter-spacing: 0.8px;
+  text-align: center;
+}
+
 /* ── HEADER ── */
 header {
   height: 48px;
@@ -118,7 +134,7 @@ header {
 .layout {
   display: grid;
   grid-template-columns: 240px 1fr 240px;
-  height: calc(100vh - 48px);
+  height: calc(100vh - 76px);
 }
 
 .lp, .rp {
@@ -243,14 +259,251 @@ input[type=range] {
   font-weight: bold;
 }
 
-/* ── CENTER MAP AREA ── */
+/* ── CENTER MAP & WORKSPACE TABS ── */
 .center {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: #020408;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ws-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 4px;
+  padding: 6px 14px 0;
+  background: #040712;
+  border-bottom: 1px solid var(--bdr);
+  flex-shrink: 0;
+}
+
+.ws-tab {
+  position: relative;
+  flex: none;
+  padding: 8px 14px;
+  background: transparent;
+  border: 0;
+  color: var(--tx);
+  font-family: "Orbitron", sans-serif;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ws-tab:hover {
+  color: var(--tx2);
+}
+
+.ws-tab:focus-visible {
+  outline: 2px solid var(--b);
+  outline-offset: -2px;
+}
+
+.ws-tab[aria-selected="true"] {
+  color: var(--g);
+}
+
+.ws-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--g);
+}
+
+.ws-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ws-panel[hidden] {
+  display: none;
+}
+
+.ws-panel-sim {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  position: relative;
+  overflow: hidden;
+  padding-top: 14px;
+}
+
+.ws-panel-body {
+  padding: 18px 22px 28px;
+  max-width: 960px;
+  margin: 0 auto;
+  user-select: text;
+}
+
+.ws-heading {
+  font-family: "Orbitron", sans-serif;
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: var(--g);
+  margin-bottom: 4px;
+}
+
+.ws-subheading {
+  font-family: "Orbitron", sans-serif;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: var(--b);
+  margin-bottom: 8px;
+}
+
+.ws-sub {
+  font-size: 11px;
+  color: var(--tx2);
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+
+.learn-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.learn-card {
+  background: var(--pan);
+  border: 1px solid var(--bdr);
+  border-radius: 4px;
+  padding: 12px 14px;
+}
+
+.learn-card h3 {
+  font-family: "Orbitron", sans-serif;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: var(--b);
+  margin-bottom: 8px;
+}
+
+.learn-card p, .learn-card li {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--tx2);
+}
+
+.learn-card ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.learn-card code, .ws-sub code {
+  color: var(--g);
+  background: rgba(0, 245, 160, 0.08);
+  padding: 1px 4px;
+  border-radius: 2px;
+}
+
+.results-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.eval-status {
+  font-size: 11px;
+  color: var(--gd);
+  background: rgba(255, 215, 0, 0.08);
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 3px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.eval-status:empty {
+  display: none;
+}
+
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(360px, 55vh);
+  border: 1px solid var(--bdr);
+  border-radius: 4px;
+  background: var(--pan);
+  margin-bottom: 14px;
+}
+
+.eval-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 11px;
+  color: var(--tx2);
+}
+
+.eval-table caption {
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 10px;
+  color: var(--tx);
+  background: #040712;
+  border-bottom: 1px solid var(--bdr);
+}
+
+.eval-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: #0b1228;
+  color: var(--b);
+  font-family: "Orbitron", sans-serif;
+  font-size: 8.5px;
+  letter-spacing: 1px;
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--bdr);
+  white-space: nowrap;
+}
+
+.eval-table td, .eval-table tbody th {
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(26, 37, 64, 0.65);
+  white-space: nowrap;
+  text-align: left;
+  font-weight: normal;
+}
+
+.eval-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--pan);
+  color: var(--gd);
+}
+
+.eval-chart-box {
+  background: var(--pan);
+  border: 1px solid var(--bdr);
+  border-radius: 4px;
+  padding: 12px;
+}
+
+.eval-chart-box canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 3px;
   background: #020408;
+}
+
+.ws-note {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--tx2);
+  margin-top: 10px;
 }
 
 .map-wrap { position: relative; }

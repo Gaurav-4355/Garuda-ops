@@ -12,6 +12,10 @@
 </head>
 <body>
 
+  <div class="sim-banner" role="note">
+    <strong>Simulation only.</strong> Autonomous crop &amp; area coverage demo — no real drone hardware, security system, or real accounts.
+  </div>
+
   <!-- CLEAN TOP HEADER -->
   <header>
     <div style="display:flex;align-items:center;gap:14px">
@@ -69,29 +73,78 @@
       <div id="mhist" style="flex:1;overflow-y:auto"></div>
     </aside>
 
-    <!-- CENTER: MAIN MAP -->
+    <!-- CENTER: WORKSPACE TABS + MAIN MAP / LEARNING / RESULTS -->
     <main class="center">
-      <div class="map-wrap">
-        <div class="top-tag" id="topTag">GARUDA-OPS MISSION CONTROL (SIMULATION)</div>
-        <div class="map-corner mc-tl"></div><div class="map-corner mc-tr"></div>
-        <div class="map-corner mc-bl"></div><div class="map-corner mc-br"></div>
-        
-        <!-- REAL SATELLITE MAP CONTAINER -->
-        <div id="leafletMap" class="leaflet-map-layer"></div>
-        
-        <!-- TACTICAL SIMULATION CANVAS -->
-        <canvas id="gc"></canvas>
+      <div class="ws-tablist" role="tablist" aria-label="Mission Control Views">
+        <button type="button" role="tab" id="tabSimBtn" class="ws-tab" aria-selected="true" tabindex="0">Live Simulation</button>
+        <button type="button" role="tab" id="tabLearnBtn" class="ws-tab" aria-selected="false" tabindex="-1">How it learns</button>
+        <button type="button" role="tab" id="tabResultsBtn" class="ws-tab" aria-selected="false" tabindex="-1">Results</button>
+      </div>
 
-        <div id="hintBox" class="hintbox"></div>
-        <div class="edbar" id="edbar">
-          <button id="tObs" class="tbtn t-obs" onclick="setTool('obs')">OBSTACLE</button>
-          <button id="tNfz" class="tbtn t-nfz on" onclick="setTool('nfz')">NO-FLY</button>
-          <button id="tEra" class="tbtn t-era" onclick="setTool('era')">ERASE</button>
-          <div style="width:1px;height:12px;background:var(--bdr);margin:0 4px"></div>
-          <button class="tbtn t-clr" onclick="clearEdits()">CLEAR</button>
+      <div id="panelSim" role="tabpanel" aria-labelledby="tabSimBtn" class="ws-panel ws-panel-sim">
+        <div class="map-wrap">
+          <div class="top-tag" id="topTag">GARUDA-OPS MISSION CONTROL (SIMULATION)</div>
+          <div class="map-corner mc-tl"></div><div class="map-corner mc-tr"></div>
+          <div class="map-corner mc-bl"></div><div class="map-corner mc-br"></div>
+          
+          <!-- REAL SATELLITE MAP CONTAINER -->
+          <div id="leafletMap" class="leaflet-map-layer"></div>
+          
+          <!-- TACTICAL SIMULATION CANVAS -->
+          <canvas id="gc"></canvas>
+
+          <div id="hintBox" class="hintbox"></div>
+          <div class="edbar" id="edbar">
+            <button id="tObs" class="tbtn t-obs" onclick="setTool('obs')">OBSTACLE</button>
+            <button id="tNfz" class="tbtn t-nfz on" onclick="setTool('nfz')">NO-FLY</button>
+            <button id="tEra" class="tbtn t-era" onclick="setTool('era')">ERASE</button>
+            <div style="width:1px;height:12px;background:var(--bdr);margin:0 4px"></div>
+            <button class="tbtn t-clr" onclick="clearEdits()">CLEAR</button>
+          </div>
+        </div>
+        <div class="cbar" id="cbar">ESTABLISHING DATA LINK...</div>
+      </div>
+
+      <div id="panelLearn" role="tabpanel" aria-labelledby="tabLearnBtn" class="ws-panel" hidden>
+        <div class="ws-panel-body" id="learnContent">
+          <!-- Populated from window.RL_CONFIG -->
         </div>
       </div>
-      <div class="cbar" id="cbar">ESTABLISHING DATA LINK...</div>
+
+      <div id="panelResults" role="tabpanel" aria-labelledby="tabResultsBtn" class="ws-panel" hidden>
+        <div class="ws-panel-body">
+          <div class="results-hdr">
+            <div>
+              <h2 class="ws-heading">Reproducible Evaluation Summary</h2>
+              <p class="ws-sub" id="evalMeta">50 seeded episodes per method and scenario loaded from <code>/api/eval-summary</code>.</p>
+            </div>
+            <button type="button" class="hbtn" id="refreshEvalBtn">↻ Refresh</button>
+          </div>
+          <div id="evalStatus" class="eval-status" role="status" aria-live="polite"></div>
+          <div tabindex="0" role="region" aria-labelledby="evalTableCaption" class="table-wrapper" id="evalTableWrap" hidden>
+            <table class="eval-table">
+              <caption id="evalTableCaption">Coverage method comparison (mean ± standard deviation across 50 seeded episodes)</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Scenario</th>
+                  <th scope="col">Method</th>
+                  <th scope="col">Coverage (%)</th>
+                  <th scope="col">Collisions</th>
+                  <th scope="col">Steps</th>
+                  <th scope="col">Battery Used</th>
+                  <th scope="col">Success (&ge;90%)</th>
+                </tr>
+              </thead>
+              <tbody id="evalTableBody"></tbody>
+            </table>
+          </div>
+          <div class="eval-chart-box" id="evalChartWrap" hidden>
+            <h3 class="ws-subheading">Q-Learning Training Curves (20-Episode Moving Average Coverage %)</h3>
+            <canvas id="evalCurveCanvas" width="760" height="220"></canvas>
+            <p class="ws-note" id="evalHonestNote"></p>
+          </div>
+        </div>
+      </div>
     </main>
 
     <!-- RIGHT PANEL: COMMANDS -->

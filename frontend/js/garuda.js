@@ -889,7 +889,7 @@ function initCanvasContext(){
 function setupCanvas(){
   initCanvasContext();
   if(!gc || !gx) return;
-  const cw=window.innerWidth-410, ch=window.innerHeight-90;
+  const cw=window.innerWidth-500, ch=window.innerHeight-155;
   CELL=Math.max(10,Math.floor(Math.min(cw/COLS,ch/ROWS)));
   gc.width=COLS*CELL; gc.height=ROWS*CELL;
   const mapWrap = document.querySelector('.map-wrap');
@@ -1815,12 +1815,302 @@ function bootGaruda(){
 
   setupCanvas();
   initEventListeners();
+  initWorkspaceTabs();
+  renderHowItLearns();
   initMission();
   updateMsnHistory();
   onSpeedChange();
-  log('🦅 GARUDA-OPS v10 — ONLINE','ok');
-  log('✅ Mission Gateway Hub Active | ✅ Learning Curve Graph Ready','inf');
+  log('🦅 GARUDA-OPS Mission Control (Simulation) — ONLINE','ok');
+  log('✅ Mission Gateway Hub Active | ✅ Config Synced from rl_config.json','inf');
   setTimeout(openHubModal, 350);
+}
+
+// ═══════════════════════════════════════════════════════════
+// WORKSPACE TABS ("HOW IT LEARNS" & "RESULTS")
+// ═══════════════════════════════════════════════════════════
+let evalLoaded = false;
+let evalLoading = false;
+let evalRetryTimer = null;
+
+function initWorkspaceTabs(){
+  const tabPairs = [
+    { tab: document.getElementById('tabSimBtn'), panel: document.getElementById('panelSim') },
+    { tab: document.getElementById('tabLearnBtn'), panel: document.getElementById('panelLearn') },
+    { tab: document.getElementById('tabResultsBtn'), panel: document.getElementById('panelResults') }
+  ].filter(p => p.tab && p.panel);
+
+  if(!tabPairs.length) return;
+
+  function activate(index, moveFocus){
+    tabPairs.forEach((pair, idx)=>{
+      const active = idx === index;
+      pair.tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      pair.tab.tabIndex = active ? 0 : -1;
+      pair.panel.hidden = !active;
+      if(active && moveFocus) pair.tab.focus();
+    });
+    const selectedId = tabPairs[index].tab.id;
+    if(selectedId === 'tabSimBtn'){
+      setupCanvas();
+      drawMap();
+    } else if(selectedId === 'tabLearnBtn'){
+      renderHowItLearns();
+    } else if(selectedId === 'tabResultsBtn' && !evalLoaded && !evalLoading){
+      loadEvalResults(0);
+    }
+  }
+
+  tabPairs.forEach((pair, idx)=>{
+    pair.tab.addEventListener('click', ()=>activate(idx, false));
+    pair.tab.addEventListener('keydown', e=>{
+      let nextIdx = null;
+      if(e.key === 'ArrowRight') nextIdx = (idx + 1) % tabPairs.length;
+      else if(e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabPairs.length) % tabPairs.length;
+      else if(e.key === 'Home') nextIdx = 0;
+      else if(e.key === 'End') nextIdx = tabPairs.length - 1;
+      if(nextIdx !== null){
+        e.preventDefault();
+        activate(nextIdx, true);
+      }
+    });
+  });
+
+  const refreshBtn = document.getElementById('refreshEvalBtn');
+  if(refreshBtn){
+    refreshBtn.addEventListener('click', ()=>{
+      evalLoaded = false;
+      loadEvalResults(0);
+    });
+  }
+}
+
+function renderHowItLearns(){
+  const container = document.getElementById('learnContent');
+  if(!container) return;
+  const g = CFG.grid;
+  const q = CFG.q_learning;
+  const r = CFG.rewards;
+
+  container.innerHTML = `
+    <h2 class="ws-heading">How the RL Agent Learns</h2>
+    <p class="ws-sub">
+      All hyperparameters and rewards below are read directly from <code>config/rl_config.json</code> (via <code>js/rl_config.js</code>).
+      In the standalone RL environment (<code>backend/env.py</code>), a simulated drone explores a <code>${g.rows}×${g.cols}</code> grid with a battery budget of <code>${g.max_battery}</code> steps.
+    </p>
+
+    <div class="learn-grid">
+      <section class="learn-card">
+        <h3>1. State (Observation)</h3>
+        <p>The tabular Q-agent observes a 7-part discrete state tuple:</p>
+        <ul>
+          <li>• <b>Position</b>: <code>(row, col)</code> on the ${g.rows}×${g.cols} grid</li>
+          <li>• <b>4 Neighbours</b>: Up, Down, Left, Right each marked <code>0</code> (unvisited), <code>1</code> (visited), or <code>2</code> (blocked / no-fly / edge)</li>
+          <li>• <b>Coarse Battery</b>: <code>0</code> (&le;25%), <code>1</code> (25%–60%), <code>2</code> (&gt;60%)</li>
+        </ul>
+      </section>
+
+      <section class="learn-card">
+        <h3>2. Action &amp; Policy</h3>
+        <p>At each step the agent selects one of 4 cardinal moves: <code>Up</code>, <code>Down</code>, <code>Left</code>, or <code>Right</code>.</p>
+        <ul>
+          <li>• Learning rate <code>α = ${q.alpha}</code></li>
+          <li>• Discount factor <code>γ = ${q.gamma}</code></li>
+          <li>• Exploration <code>ε</code> starts at <code>${q.epsilon_start}</code>, decays by <code>×${q.epsilon_decay}</code> per episode down to <code>${q.epsilon_min}</code></li>
+        </ul>
+      </section>
+
+      <section class="learn-card">
+        <h3>3. Reward Signal</h3>
+        <ul>
+          <li>• Visit unvisited cell: <code>${r.visit_new >= 0 ? '+' : ''}${r.visit_new}</code></li>
+          <li>• Revisit already-covered cell: <code>${r.revisit}</code></li>
+          <li>• Step cost (efficiency): <code>${r.step}</code></li>
+          <li>• Hit obstacle or grid edge: <code>${r.obstacle}</code></li>
+          <li>• Enter no-fly zone: <code>${r.no_fly}</code></li>
+          <li>• Reach ${g.target_coverage_pct}% coverage goal (once): <code>+${r.goal}</code></li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="learn-card">
+      <h3>Why Tabular Q-Learning Is Honest Here</h3>
+      <p>
+        In the browser live demo, Q-table memory works alongside Boustrophedon sweeps and A* routing for smooth multi-drone visualization.
+        In the isolated RL benchmark (<code>Results</code> tab), pure tabular Q-learning learns to avoid obstacles on fixed layouts and beats a random walk,
+        but it does not beat A* frontier search on unseen layouts because <code>(row, col)</code>-keyed Q-tables do not carry a global compass to distant unvisited pockets.
+      </p>
+    </div>
+  `;
+}
+
+async function loadEvalResults(attempt){
+  const statusEl = document.getElementById('evalStatus');
+  const tableWrap = document.getElementById('evalTableWrap');
+  const chartWrap = document.getElementById('evalChartWrap');
+  if(!statusEl) return;
+
+  if(evalRetryTimer){ clearTimeout(evalRetryTimer); evalRetryTimer = null; }
+  evalLoading = true;
+  statusEl.textContent = attempt > 0
+    ? 'Waking the server, about 30 seconds...'
+    : 'Loading evaluation summary...';
+
+  const slowTimer = setTimeout(()=>{
+    if(evalLoading && statusEl){
+      statusEl.textContent = 'Waking the server, about 30 seconds...';
+    }
+  }, 1500);
+
+  try {
+    const controller = new AbortController();
+    const abortTimer = setTimeout(()=>controller.abort(), 12000);
+    const res = await fetch('/api/eval-summary', {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal
+    });
+    clearTimeout(abortTimer);
+    clearTimeout(slowTimer);
+
+    if(!res.ok){
+      if((res.status === 502 || res.status === 503 || res.status === 504) && attempt < 3){
+        statusEl.textContent = 'Waking the server, about 30 seconds...';
+        evalRetryTimer = setTimeout(()=>loadEvalResults(attempt + 1), 8000);
+        return;
+      }
+      evalLoading = false;
+      statusEl.textContent = 'Waking the server, about 30 seconds... (If running static-only without the Python backend, click Refresh after starting uvicorn.)';
+      return;
+    }
+
+    const payload = await res.json();
+    evalLoading = false;
+    evalLoaded = true;
+    statusEl.textContent = '';
+    renderEvalSummary(payload);
+    if(tableWrap) tableWrap.hidden = false;
+    if(chartWrap) chartWrap.hidden = false;
+  } catch (err) {
+    clearTimeout(slowTimer);
+    if(attempt < 3){
+      statusEl.textContent = 'Waking the server, about 30 seconds...';
+      evalRetryTimer = setTimeout(()=>loadEvalResults(attempt + 1), 8000);
+    } else {
+      evalLoading = false;
+      statusEl.textContent = 'Waking the server, about 30 seconds... Click Refresh to try again once the backend finishes waking up.';
+    }
+  }
+}
+
+function renderEvalSummary(payload){
+  const tbody = document.getElementById('evalTableBody');
+  const metaEl = document.getElementById('evalMeta');
+  const noteEl = document.getElementById('evalHonestNote');
+  if(!tbody || !payload || !payload.scenarios) return;
+
+  if(metaEl && payload.config && payload.config.grid){
+    const g = payload.config.grid;
+    metaEl.textContent = `Grid ${g.rows}×${g.cols} · ${payload.episodes_per_scenario} seeded episodes per method & scenario · Q-learning trained ${payload.train_episodes} episodes (generated ${payload.generated_at}).`;
+  }
+
+  const scenarioLabels = {
+    static: 'Static map',
+    dynamic: 'Dynamic obstacles',
+    held_out: 'Held-out (1000-1049)'
+  };
+  const fmt = (st, decimals) => `${Number(st.mean).toFixed(decimals)} ± ${Number(st.std).toFixed(decimals)}`;
+
+  tbody.textContent = '';
+  for(const scKey of ['static', 'dynamic', 'held_out']){
+    const sc = payload.scenarios[scKey];
+    if(!sc || !sc.methods) continue;
+    for(const [methodName, m] of Object.entries(sc.methods)){
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.scope = 'row';
+      th.textContent = scenarioLabels[scKey] || scKey;
+      tr.appendChild(th);
+
+      const cells = [
+        methodName,
+        fmt(m.coverage_pct, 2),
+        fmt(m.collisions, 2),
+        fmt(m.steps, 1),
+        fmt(m.battery_used, 1),
+        fmt(m.success_rate, 1) + '%'
+      ];
+      cells.forEach(txt=>{
+        const td = document.createElement('td');
+        td.textContent = txt;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    }
+  }
+
+  drawEvalLearningCurves(payload.learning_curves || {});
+  if(noteEl){
+    noteEl.textContent = 'Honest takeaway: A* greedy achieves ~95% coverage with ~0 collisions by planning shortest paths to unvisited cells. Tabular Q-learning improves over random walk during training, but does not beat A* or Boustrophedon on unseen held-out layouts because (row, col) Q-tables do not generalize across shifted obstacle coordinates.';
+  }
+}
+
+function drawEvalLearningCurves(curves){
+  const cv = document.getElementById('evalCurveCanvas');
+  if(!cv) return;
+  const ctx = cv.getContext('2d');
+  const w = cv.width, h = cv.height;
+  ctx.fillStyle = '#020408';
+  ctx.fillRect(0, 0, w, h);
+
+  const padL = 46, padR = 20, padT = 24, padB = 34;
+  const pw = w - padL - padR, ph = h - padT - padB;
+
+  ctx.strokeStyle = 'rgba(26, 37, 64, 0.7)';
+  ctx.lineWidth = 1;
+  [0, 25, 50, 75, 100].forEach(pct=>{
+    const y = padT + ph - (pct / 100) * ph;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+    ctx.fillStyle = '#6080a0';
+    ctx.font = '10px Share Tech Mono';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${pct}%`, padL - 6, y + 3);
+  });
+
+  const seriesMeta = [
+    { key: 'static', label: 'Static', color: '#00d4ff' },
+    { key: 'dynamic', label: 'Dynamic', color: '#ff8c00' },
+    { key: 'held_out', label: 'Held-out (0-99)', color: '#00f5a0' }
+  ];
+
+  const smooth = (arr, win=20) => arr.map((_, i)=>{
+    const lo = Math.max(0, i - win + 1);
+    let s = 0;
+    for(let k=lo; k<=i; k++) s += arr[k];
+    return s / (i - lo + 1);
+  });
+
+  let lx = padL;
+  seriesMeta.forEach(({ key, label, color })=>{
+    const list = curves[key] || [];
+    if(!list.length) return;
+    const vals = smooth(list.map(d => Number(d.coverage_pct || 0)));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    vals.forEach((v, i)=>{
+      const x = padL + (i / Math.max(1, vals.length - 1)) * pw;
+      const y = padT + ph - (Math.max(0, Math.min(100, v)) / 100) * ph;
+      if(i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.fillRect(lx, h - 16, 10, 10);
+    ctx.fillStyle = '#b0c8e8';
+    ctx.font = '10px Share Tech Mono';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, lx + 14, h - 7);
+    lx += 140;
+  });
 }
 
 if(document.readyState === 'loading'){
