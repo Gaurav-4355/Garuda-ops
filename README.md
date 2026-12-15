@@ -50,7 +50,7 @@ Garuda-OPS/
 ## 🌐 How to Run Locally
 
 1. Open `frontend/index.html` in your browser
-2. Login with Operator ID: `Gaurav`, Access Code: `Gaurav@4355`, Clearance: `DELTA`
+2. Login with Operator ID: `Gaurav`, Access Code: `Gaurav`, Clearance: `DELTA`
 3. Set surveillance zone coordinates and click **ESTABLISH LINK**
 4. Click **🚀 LAUNCH SWARM** — watch drones learn!
 
