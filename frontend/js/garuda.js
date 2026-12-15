@@ -1,19 +1,34 @@
 // ═══════════════════════════════════════════════════════════
 // CORE CONSTANTS & REINFORCEMENT LEARNING PARAMS
 // ═══════════════════════════════════════════════════════════
-const ROWS=20, COLS=20;
+const CFG = window.RL_CONFIG;
+if (!CFG) {
+  throw new Error('RL_CONFIG not loaded. Ensure js/rl_config.js is loaded before js/garuda.js.');
+}
+const ROWS = CFG.grid.rows, COLS = CFG.grid.cols;
 const FREE=0, OBS=1, NOFLY=2, START=3, VISITED=4;
 const DIRS=[[-1,0],[1,0],[0,-1],[0,1]];
 const DRONE_COLORS=['#ffd700','#00d4ff','#ff4466','#a855f7'];
 const DRONE_NAMES=['GARUDA-1','GARUDA-2','GARUDA-3','GARUDA-4'];
-const ALPHA=0.45, GAMMA=0.92,
-      EPS0=0.90,       // Round 1: exploration
-      EPS_DECAY=0.15,  // Decay per round
-      EPS_MIN=0.05;
+const ALPHA = CFG.q_learning.alpha,
+      GAMMA = CFG.q_learning.gamma,
+      EPS0 = CFG.q_learning.epsilon_start,
+      EPS_DECAY = CFG.q_learning.epsilon_decay,
+      EPS_MIN = CFG.q_learning.epsilon_min;
 
-const RTB_THRESHOLD=0.12, FOG_RADIUS=3, MAX_BATT=1200, RECHARGE_STEPS=40;
-const R_NEW_CELL=+15, R_REVISIT=-8, R_DANGER=-0.08,
-      R_STEP=-0.2, R_STRAIGHT=+5.0, R_TURN=-7.0;
+const RTB_THRESHOLD = CFG.simulation.rtb_threshold,
+      FOG_RADIUS = CFG.simulation.fog_radius,
+      MAX_BATT = CFG.grid.max_battery,
+      RECHARGE_STEPS = CFG.simulation.recharge_steps;
+const R_NEW_CELL = CFG.rewards.visit_new,
+      R_REVISIT = CFG.rewards.revisit,
+      R_OBSTACLE = CFG.rewards.obstacle,
+      R_NO_FLY = CFG.rewards.no_fly,
+      R_STEP = CFG.rewards.step,
+      R_GOAL = CFG.rewards.goal,
+      R_DANGER = CFG.simulation.danger_penalty,
+      R_STRAIGHT = CFG.simulation.straight_bonus,
+      R_TURN = CFG.simulation.turn_penalty;
 
 // ═══════════════════════════════════════════════════════════
 // PERSISTENT MULTI-MISSION VAULT SYSTEM
@@ -637,7 +652,7 @@ let running=false, paused=false, simTimer=null;
 let totalStraightMoves=0, totalTurnMoves=0, totalEnergyUsed=0, totalSteps=0;
 let missionStartTime=0, missionElapsedTime='0.0';
 let prevDroneDirections={};
-const getEps=()=>Math.max(EPS_MIN, EPS0-EPS_DECAY*(msnNum-1));
+const getEps=()=>Math.max(EPS_MIN, EPS0*Math.pow(EPS_DECAY, Math.max(0, msnNum-1)));
 
 function makeDrone(idx){
   const path=buildSectorPath(liveGrid, idx, nDrones, 0, 0);
@@ -1529,13 +1544,13 @@ function missionComplete(){
   let note='';
   if(msnNum === 1){
     note = `📊 <b>ROUND 1 (BASELINE EXPLORATION) FINISHED</b><br>
-    The drones mapped the area with zero prior knowledge (ε=0.90) and experienced ${totalReplan} mid-air stalls due to dynamic obstacles.<br>
-    Click <b>⚡ RELAUNCH MISSION</b> to run Round 2 and watch Q-Learning cruise faster and eliminate delays!`;
+    The simulated drones mapped the area with ε=${getEps().toFixed(2)} and experienced ${totalReplan} dynamic replanning event(s).<br>
+    Click <b>⚡ RELAUNCH MISSION</b> to run Round 2 with the updated Q-table and obstacle memory.`;
   } else {
     const timeSavings = m1 && m1.timeSec>0 ? Math.round(((m1.timeSec - timeTaken)/m1.timeSec)*100) : 0;
-    note = `⚡ <b>ROUND ${msnNum} (WITH REINFORCEMENT LEARNING) FINISHED</b><br>
-    ${timeSavings >= 0 ? `🚀 <b>${timeSavings}% Faster Flight Time</b>` : ''} · 🛡️ <b>${MEM.knownObs.length} Obstacles Pre-Avoided</b> · ⚡ <b>${effPct}% Path Efficiency</b><br>
-    The swarm used its ${MEM.qSize()} learned Q-states to fly straight optimal corridors and eliminate replanning delays!`;
+    note = `⚡ <b>ROUND ${msnNum} (SIMULATION) FINISHED</b><br>
+    ${timeSavings > 0 ? `⏱️ <b>${timeSavings}% Faster Flight Time</b> · ` : ''}🛡️ <b>${MEM.knownObs.length} Obstacles Remembered</b> · ⚡ <b>${effPct}% Path Efficiency</b><br>
+    State memory: ${MEM.qSize()} Q-entries · current ε=${getEps().toFixed(2)} · replanning events: ${totalReplan}.`;
   }
   document.getElementById('doneNote').innerHTML = note;
 

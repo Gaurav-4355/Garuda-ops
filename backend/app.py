@@ -20,11 +20,18 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-# Import existing backend modules
-sys.path.insert(0, os.path.dirname(__file__))
-from grid import Grid, create_sample_map, FREE, OBSTACLE, NO_FLY, START, VISITED
-from planner import CoveragePlanner, astar, boustrophedon_path
-from rl_agent import DroneMemory, QLearningDrone, ACTIONS, ALPHA, GAMMA, EPSILON_MIN, EPSILON_START, EPSILON_DECAY
+try:
+    from .agent import DroneMemory, QLearningAgent
+    from .config import load_rl_config
+    from .env import ACTIONS
+    from .grid import Grid, create_sample_map, FREE, OBSTACLE, NO_FLY, START, VISITED
+    from .planner import CoveragePlanner, astar, boustrophedon_path
+except ImportError:
+    from agent import DroneMemory, QLearningAgent
+    from config import load_rl_config
+    from env import ACTIONS
+    from grid import Grid, create_sample_map, FREE, OBSTACLE, NO_FLY, START, VISITED
+    from planner import CoveragePlanner, astar, boustrophedon_path
 
 app = FastAPI(
     title="GARUDA-OPS Autonomous Swarm AI",
@@ -118,20 +125,18 @@ async def compute_coverage_plan(req: PlanRequest):
 @app.post("/api/rl/train")
 async def rl_train_step(req: RLStepRequest):
     try:
-        grid_sample = [[0]*20 for _ in range(20)]
-        drone = QLearningDrone(grid_data=grid_sample, memory=global_memory, mission_num=req.mission_num)
-        state_tuple = (req.state[0], req.state[1])
-        
+        cfg = load_rl_config()
+        agent = QLearningAgent(memory=global_memory)
+        agent.set_episode(max(0, req.mission_num - 1))
+        state_tuple = tuple(req.state)
+
         action_idx = req.action_idx
         if action_idx is None:
             action_idx = global_memory.best_action(state_tuple)
 
         if req.next_state is not None:
-            next_tuple = (req.next_state[0], req.next_state[1])
-            old_q = global_memory.get_q(state_tuple, action_idx)
-            next_max_q = max(global_memory.get_q(next_tuple, a) for a in range(len(ACTIONS)))
-            new_q = old_q + ALPHA * (req.reward + GAMMA * next_max_q - old_q)
-            global_memory.set_q(state_tuple, action_idx, new_q)
+            next_tuple = tuple(req.next_state)
+            agent.learn(state_tuple, action_idx, req.reward, next_tuple, done=False)
 
         for ob in req.known_obstacles:
             global_memory.record_obstacle(ob[0], ob[1], req.mission_num)
@@ -139,10 +144,12 @@ async def rl_train_step(req: RLStepRequest):
         return {
             "success": True,
             "action_idx": action_idx,
-            "epsilon": drone.epsilon,
+            "epsilon": agent.epsilon,
+            "alpha": cfg["q_learning"]["alpha"],
+            "gamma": cfg["q_learning"]["gamma"],
             "q_states_count": len(global_memory.q_table),
             "danger_cells_count": len(global_memory.danger_map),
-            "known_obstacles_count": len(global_memory.obstacle_memory)
+            "known_obstacles_count": len(global_memory.obstacle_memory),
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

@@ -5,9 +5,9 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.agent import DroneMemory, QLearningAgent
 from backend.env import ACTIONS, DroneCoverageEnv, NEIGHBOR_BLOCKED, NEIGHBOR_UNVISITED, NEIGHBOR_VISITED
 from backend.grid import FREE, NO_FLY, OBSTACLE
-from backend.rl_agent import DroneMemory, QLearningDrone
 
 
 def test_env_reset_step_signature_and_info_keys():
@@ -85,7 +85,7 @@ def test_env_configurable_obstacles_nofly_and_neighbors():
 
 def test_agent_only_chooses_and_learns_without_env_internals():
     mem = DroneMemory()
-    agent = QLearningDrone(memory=mem, mission_num=1, seed=0)
+    agent = QLearningAgent(memory=mem, seed=0)
     assert not hasattr(agent, "grid")
     assert not hasattr(agent, "battery")
     assert not hasattr(agent, "visited")

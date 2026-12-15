@@ -1,0 +1,38 @@
+{
+  "grid": {
+    "rows": 20,
+    "cols": 20,
+    "max_battery": 600,
+    "max_steps": 600,
+    "step_battery_cost": 1.0,
+    "target_coverage_pct": 95.0,
+    "success_coverage_pct": 90.0,
+    "num_static_obstacles": 20,
+    "num_no_fly_zones": 2,
+    "num_dynamic_obstacles": 3
+  },
+  "q_learning": {
+    "alpha": 0.25,
+    "gamma": 0.92,
+    "epsilon_start": 0.9,
+    "epsilon_decay": 0.985,
+    "epsilon_min": 0.05,
+    "eval_epsilon": 0.05
+  },
+  "rewards": {
+    "visit_new": 10.0,
+    "revisit": -2.0,
+    "obstacle": -50.0,
+    "no_fly": -100.0,
+    "step": -0.5,
+    "goal": 50.0
+  },
+  "simulation": {
+    "rtb_threshold": 0.12,
+    "fog_radius": 3,
+    "recharge_steps": 40,
+    "straight_bonus": 5.0,
+    "turn_penalty": -7.0,
+    "danger_penalty": -0.08
+  }
+}

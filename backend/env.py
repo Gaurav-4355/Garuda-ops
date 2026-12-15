@@ -14,8 +14,10 @@ from typing import Any
 import numpy as np
 
 try:
+    from .config import load_rl_config
     from .grid import FREE, NO_FLY, OBSTACLE, START, VISITED, Grid, create_sample_map
 except ImportError:
+    from config import load_rl_config
     from grid import FREE, NO_FLY, OBSTACLE, START, VISITED, Grid, create_sample_map
 
 # Action indices: 0=Up, 1=Down, 2=Left, 3=Right
@@ -27,14 +29,7 @@ NEIGHBOR_UNVISITED = 0
 NEIGHBOR_VISITED = 1
 NEIGHBOR_BLOCKED = 2
 
-DEFAULT_REWARDS: dict[str, float] = {
-    "visit_new": 10.0,
-    "revisit": -2.0,
-    "obstacle": -50.0,
-    "no_fly": -100.0,
-    "step": -0.5,
-    "goal": 50.0,
-}
+DEFAULT_REWARDS: dict[str, float] = load_rl_config()["rewards"]
 
 
 class DroneCoverageEnv:
@@ -51,15 +46,15 @@ class DroneCoverageEnv:
 
     def __init__(
         self,
-        rows: int = 20,
-        cols: int = 20,
+        rows: int | None = None,
+        cols: int | None = None,
         num_static_obstacles: int | None = None,
         num_dynamic_obstacles: int = 0,
         num_no_fly_zones: int | None = None,
-        max_battery: float = 600.0,
-        max_steps: int = 600,
-        step_battery_cost: float = 1.0,
-        target_coverage_pct: float = 95.0,
+        max_battery: float | None = None,
+        max_steps: int | None = None,
+        step_battery_cost: float | None = None,
+        target_coverage_pct: float | None = None,
         start_pos: tuple[int, int] = (0, 0),
         static_obstacles: list[tuple[int, int]] | None = None,
         no_fly_zones: list[tuple[int, int, int, int]] | None = None,
@@ -67,6 +62,19 @@ class DroneCoverageEnv:
         use_sample_map: bool = False,
         rewards: dict[str, float] | None = None,
     ) -> None:
+        cfg = load_rl_config()
+        grid_cfg = cfg["grid"]
+        rows = int(grid_cfg["rows"] if rows is None else rows)
+        cols = int(grid_cfg["cols"] if cols is None else cols)
+        max_battery = float(grid_cfg["max_battery"] if max_battery is None else max_battery)
+        max_steps = int(grid_cfg["max_steps"] if max_steps is None else max_steps)
+        step_battery_cost = float(
+            grid_cfg["step_battery_cost"] if step_battery_cost is None else step_battery_cost
+        )
+        target_coverage_pct = float(
+            grid_cfg["target_coverage_pct"] if target_coverage_pct is None else target_coverage_pct
+        )
+
         if rows < 2 or cols < 2:
             raise ValueError("Grid dimensions must be at least 2x2.")
         if max_battery <= 0:
@@ -74,18 +82,24 @@ class DroneCoverageEnv:
         if max_steps <= 0:
             raise ValueError("max_steps must be positive.")
 
-        self.rows = int(rows)
-        self.cols = int(cols)
-        self.num_static_obstacles = (
-            max(0, int(num_static_obstacles))
-            if num_static_obstacles is not None
-            else (0 if use_sample_map else max(0, int(rows * cols * 0.05)))
-        )
+        self.rows = rows
+        self.cols = cols
+        if num_static_obstacles is not None:
+            self.num_static_obstacles = max(0, int(num_static_obstacles))
+        elif use_sample_map:
+            self.num_static_obstacles = 0
+        elif rows == grid_cfg["rows"] and cols == grid_cfg["cols"]:
+            self.num_static_obstacles = int(grid_cfg["num_static_obstacles"])
+        else:
+            self.num_static_obstacles = max(0, int(rows * cols * 0.05))
+
         self.num_dynamic_obstacles = max(0, int(num_dynamic_obstacles))
         if num_no_fly_zones is not None:
             self.num_no_fly_zones = max(0, int(num_no_fly_zones))
         elif use_sample_map:
             self.num_no_fly_zones = 0
+        elif rows == grid_cfg["rows"] and cols == grid_cfg["cols"]:
+            self.num_no_fly_zones = int(grid_cfg["num_no_fly_zones"])
         elif rows >= 12 and cols >= 12:
             self.num_no_fly_zones = 2
         elif rows >= 6 and cols >= 6:
@@ -93,10 +107,10 @@ class DroneCoverageEnv:
         else:
             self.num_no_fly_zones = 0
 
-        self.max_battery = float(max_battery)
-        self.max_steps = int(max_steps)
-        self.step_battery_cost = float(step_battery_cost)
-        self.target_coverage_pct = float(target_coverage_pct)
+        self.max_battery = max_battery
+        self.max_steps = max_steps
+        self.step_battery_cost = step_battery_cost
+        self.target_coverage_pct = target_coverage_pct
         self.start_pos = (int(start_pos[0]), int(start_pos[1]))
         if not (0 <= self.start_pos[0] < self.rows and 0 <= self.start_pos[1] < self.cols):
             raise ValueError("start_pos must be inside the grid.")
@@ -114,7 +128,7 @@ class DroneCoverageEnv:
         )
         self.use_sample_map = bool(use_sample_map)
 
-        self.rewards = dict(DEFAULT_REWARDS)
+        self.rewards = dict(cfg["rewards"])
         if rewards:
             self.rewards.update({k: float(v) for k, v in rewards.items()})
 
