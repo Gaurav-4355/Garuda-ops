@@ -4,7 +4,6 @@ Defines the environment: safe zones, no-fly zones, obstacles
 """
 
 import numpy as np
-import random
 
 # Cell types
 FREE       = 0   # Safe to fly

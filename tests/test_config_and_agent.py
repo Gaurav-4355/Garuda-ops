@@ -1,16 +1,13 @@
 import ast
 import json
 import re
-import sys
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from backend.agent import DroneMemory, QLearningAgent
 from backend.config import load_rl_config
 from backend.env import DroneCoverageEnv
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_python_and_js_configs_match():

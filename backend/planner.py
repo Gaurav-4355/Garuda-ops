@@ -5,9 +5,9 @@ Stage 2: Boustrophedon Coverage Path + A* with energy cost function
 
 import heapq
 try:
-    from .grid import Grid, FREE, OBSTACLE, NO_FLY, START, VISITED
+    from .grid import Grid, NO_FLY
 except ImportError:
-    from grid import Grid, FREE, OBSTACLE, NO_FLY, START, VISITED
+    from grid import Grid, NO_FLY
 
 # Movement directions: Up, Down, Left, Right, and Diagonals
 STRAIGHT_MOVES = [(-1,0),(1,0),(0,-1),(0,1)]
@@ -80,11 +80,10 @@ def astar(grid: Grid, start, goal, prev_direction=None):
 
     came_from = {}
     g_score = {start: 0}
-    direction_map = {start: prev_direction}
 
     closed = set()
     while open_set:
-        current_f, current, cur_dir = heapq.heappop(open_set)
+        _, current, cur_dir = heapq.heappop(open_set)
         if current in closed:
             continue
         closed.add(current)
@@ -117,7 +116,6 @@ def astar(grid: Grid, start, goal, prev_direction=None):
                 g_score[neighbor] = tentative_g
                 f_score = tentative_g + heuristic(neighbor, goal)
                 came_from[neighbor] = current
-                direction_map[neighbor] = new_dir
                 heapq.heappush(open_set, (f_score, neighbor, new_dir))
 
     return [], float('inf')  # No path found

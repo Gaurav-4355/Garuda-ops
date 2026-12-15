@@ -5,11 +5,11 @@ without recomputing the entire path from scratch.
 """
 
 import heapq
-import math
+
 try:
-    from .grid import Grid, FREE, OBSTACLE, NO_FLY, VISITED
+    from .grid import Grid, OBSTACLE
 except ImportError:
-    from grid import Grid, FREE, OBSTACLE, NO_FLY, VISITED
+    from grid import Grid, OBSTACLE
 
 INF = float('inf')
 
